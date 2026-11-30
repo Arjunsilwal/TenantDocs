@@ -1,0 +1,33 @@
+# Phase 0: db + api. The Streamlit "ui" service is added in Phase 7.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tenantdocs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tenantdocs}
+      POSTGRES_DB: ${POSTGRES_DB:-tenantdocs}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tenantdocs}:${POSTGRES_PASSWORD:-tenantdocs}@db:5432/${POSTGRES_DB:-tenantdocs}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
