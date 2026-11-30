@@ -6,9 +6,10 @@ from app.models import EMBEDDING_DIM, Chunk, Document, Project
 
 
 def test_insert_and_read_project(db):
-    db.add(Project(name="Acme"))
+    db.add(Project(name="Model-Test-Project"))
     db.commit()
-    assert db.scalar(select(Project.name).where(Project.name == "Acme")) == "Acme"
+    found = db.scalar(select(Project.name).where(Project.name == "Model-Test-Project"))
+    assert found == "Model-Test-Project"
 
 
 def _doc(db, project):
