@@ -1,10 +1,11 @@
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.db import get_db, tenant_session
 from app.models import Membership, User
 from app.security import decode_access_token
 
@@ -57,3 +58,21 @@ def require_role(role: str):
         return membership
 
     return checker
+
+
+def tenant_db(role: str):
+    """Membership + role check (layer 2), then a DB session scoped to {project_id} (layer 4).
+
+    Use as `db: Session = Depends(tenant_db("member"))`. The 401/403 happen before any
+    tenant data is touched, and every query in the request runs with RLS applied.
+    """
+    check = require_role(role)
+
+    def dependency(
+        project_id: int,
+        _membership: Annotated[Membership, Depends(check)],
+    ) -> Iterator[Session]:
+        with tenant_session(project_id) as session:
+            yield session
+
+    return dependency
