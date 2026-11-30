@@ -82,8 +82,8 @@ def run(client: httpx.Client, check_db: bool = True) -> list[Row]:
         sources = body.get("sources", [])
         good = (r.status_code == 200 and body.get("found") and "25" in body.get("answer", "")
                 and sources and {s["document_id"] for s in sources} <= acme_docs)
-        cite = ", ".join(f"{s['filename']}" + (f" p.{s['page']}" if s["page"] else "")
-                         for s in sources)
+        cite = ", ".join(dict.fromkeys(
+            s["filename"] + (f" p.{s['page']}" if s["page"] else "") for s in sources))
         rows.append(Row("bob", "ask Acme: PTO days?", "200", str(r.status_code),
                         "PASS" if good else "FAIL", f"25 days, {cite}" if good else ""))
 
