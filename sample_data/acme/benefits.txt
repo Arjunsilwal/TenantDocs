@@ -1,0 +1,8 @@
+Acme Benefits Summary
+
+Health insurance: Acme pays 80 percent of the monthly premium for employees and 50 percent
+for dependents. Coverage starts on the first day of the month after the start date.
+
+Learning budget: every Acme employee has 1,200 dollars per year for courses and books.
+
+Parental leave: Acme offers 16 weeks of paid parental leave to all new parents.
