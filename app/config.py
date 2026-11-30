@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     secret_key: str = "dev-only-secret-change-me-in-env-0123456789"
     anthropic_api_key: str = ""
     access_token_expire_minutes: int = 60
+    storage_dir: str = "storage"
+    max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
+    embedding_model: str = "BAAI/bge-small-en-v1.5"  # 384 dimensions
 
 
 settings = Settings()
