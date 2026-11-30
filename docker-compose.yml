@@ -27,9 +27,12 @@ services:
       APP_DATABASE_URL: postgresql+psycopg://tenantdocs_app:${APP_DB_PASSWORD:-tenantdocs_app_dev}@db:5432/${POSTGRES_DB:-tenantdocs}
     ports:
       - "8000:8000"
+    volumes:
+      - uploads:/srv/storage
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   pgdata:
+  uploads:
