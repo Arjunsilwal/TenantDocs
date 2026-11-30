@@ -6,7 +6,15 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Owner connection: used ONLY by migrations, tests and maintenance. It is typically a
+    # superuser/table owner, which bypasses row-level security.
     database_url: str = "postgresql+psycopg://tenantdocs:tenantdocs@localhost:5432/tenantdocs"
+    # Connection the API uses: the restricted `tenantdocs_app` role (no superuser, no
+    # BYPASSRLS). Its password is set by the migration from APP_DB_PASSWORD.
+    app_db_password: str = "tenantdocs_app_dev"
+    app_database_url: str = (
+        "postgresql+psycopg://tenantdocs_app:tenantdocs_app_dev@localhost:5432/tenantdocs"
+    )
     secret_key: str = "dev-only-secret-change-me-in-env-0123456789"
     anthropic_api_key: str = ""
     access_token_expire_minutes: int = 60
