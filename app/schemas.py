@@ -64,3 +64,23 @@ class DocumentOut(BaseModel):
     status: str
     error: str | None
     num_chunks: int
+
+
+class QueryRequest(BaseModel):
+    # No project_id here on purpose: the project always comes from the URL and the
+    # membership check. Any extra field a client sends is ignored.
+    question: str = Field(min_length=1, max_length=2000)
+
+
+class Source(BaseModel):
+    index: int
+    filename: str
+    page: int | None
+    section: str | None
+    document_id: int
+
+
+class QueryResponse(BaseModel):
+    answer: str
+    found: bool
+    sources: list[Source]
