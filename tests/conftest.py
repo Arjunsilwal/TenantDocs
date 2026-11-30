@@ -3,13 +3,13 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
-from app.db import SessionLocal, engine
+from app.db import OwnerSessionLocal, owner_engine
 
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_db():
     """Rebuild the schema from migrations against the real Postgres."""
-    with engine.begin() as conn:
+    with owner_engine.begin() as conn:
         conn.execute(text("DROP SCHEMA public CASCADE"))
         conn.execute(text("CREATE SCHEMA public"))
     command.upgrade(Config("alembic.ini"), "head")
@@ -18,7 +18,7 @@ def migrated_db():
 
 @pytest.fixture
 def db():
-    session = SessionLocal()
+    session = OwnerSessionLocal()  # owner: schema/constraint tests, bypasses RLS
     try:
         yield session
     finally:
@@ -39,7 +39,7 @@ def world():
     from app.models import Membership, Project, User
     from app.security import hash_password
 
-    with SessionLocal() as db:
+    with OwnerSessionLocal() as db:
         db.execute(text("TRUNCATE users, projects RESTART IDENTITY CASCADE"))
         users = {
             name: User(email=f"{name}@test.dev", password_hash=hash_password(PASSWORD),
