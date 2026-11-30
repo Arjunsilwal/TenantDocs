@@ -10,3 +10,4 @@ pwdlib[argon2]>=0.2
 python-multipart>=0.0.9
 pypdf>=4
 fastembed>=0.4
+anthropic>=0.40

@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     storage_dir: str = "storage"
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
     embedding_model: str = "BAAI/bge-small-en-v1.5"  # 384 dimensions
+    llm_model: str = "claude-sonnet-5-5"
+    llm_max_tokens: int = 1024
+    # Retrieval: number of chunks given to the LLM, and the cosine similarity the best
+    # vector match must reach, otherwise we answer with the fallback without calling the LLM.
+    top_k: int = 6
+    min_similarity: float = 0.55  # calibrated on bge-small: on-topic 0.62-0.87, off-topic 0.34-0.48
 
 
 settings = Settings()
