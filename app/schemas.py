@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class Token(BaseModel):
@@ -17,3 +19,35 @@ class Me(BaseModel):
     email: str
     is_superadmin: bool
     projects: list[ProjectRole]
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class ProjectOut(BaseModel):
+    id: int
+    name: str
+
+
+class UserCreate(BaseModel):
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    is_superadmin: bool = False
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    is_superadmin: bool
+
+
+class MemberAdd(BaseModel):
+    email: str
+    role: Literal["admin", "member"] = "member"
+
+
+class MemberOut(BaseModel):
+    user_id: int
+    project_id: int
+    role: str
