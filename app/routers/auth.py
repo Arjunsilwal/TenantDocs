@@ -31,20 +31,25 @@ def login(
     return Token(access_token=create_access_token(user.id))
 
 
+def my_projects(db: Session, user_id: int) -> list[ProjectRole]:
+    """Only the projects this user belongs to, with their role."""
+    rows = db.execute(
+        select(Project.id, Project.name, Membership.role)
+        .join(Membership, Membership.project_id == Project.id)
+        .where(Membership.user_id == user_id)
+        .order_by(Project.id)
+    ).all()
+    return [ProjectRole(project_id=r.id, name=r.name, role=r.role) for r in rows]
+
+
 @router.get("/me", response_model=Me)
 def me(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Me:
-    rows = db.execute(
-        select(Project.id, Project.name, Membership.role)
-        .join(Membership, Membership.project_id == Project.id)
-        .where(Membership.user_id == user.id)
-        .order_by(Project.id)
-    ).all()
     return Me(
         id=user.id,
         email=user.email,
         is_superadmin=user.is_superadmin,
-        projects=[ProjectRole(project_id=r.id, name=r.name, role=r.role) for r in rows],
+        projects=my_projects(db, user.id),
     )
