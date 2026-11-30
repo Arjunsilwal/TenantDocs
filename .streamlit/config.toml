@@ -1,0 +1,5 @@
+[server]
+maxUploadSize = 10  # MB, same as the API's limit
+
+[browser]
+gatherUsageStats = false
