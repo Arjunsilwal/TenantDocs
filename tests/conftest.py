@@ -24,3 +24,43 @@ def db():
     finally:
         session.rollback()
         session.close()
+
+
+PASSWORD = "s3cret-pass!"
+
+
+@pytest.fixture
+def world():
+    """Fresh cast from the plan: root (super admin), alice (admin of Acme), bob (member of
+    Acme), gina (admin of Globex), carol (no projects). Returns ids and a login helper."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.models import Membership, Project, User
+    from app.security import hash_password
+
+    with SessionLocal() as db:
+        db.execute(text("TRUNCATE users, projects RESTART IDENTITY CASCADE"))
+        users = {
+            name: User(email=f"{name}@test.dev", password_hash=hash_password(PASSWORD),
+                       is_superadmin=(name == "root"))
+            for name in ("root", "alice", "bob", "gina", "carol")
+        }
+        projects = {name: Project(name=name) for name in ("Acme", "Globex")}
+        db.add_all([*users.values(), *projects.values()])
+        db.flush()
+        for user, project, role in (("alice", "Acme", "admin"), ("bob", "Acme", "member"),
+                                    ("gina", "Globex", "admin")):
+            db.add(Membership(user_id=users[user].id, project_id=projects[project].id,
+                              role=role))
+        db.commit()
+        ids = {**{k: u.id for k, u in users.items()}, **{k: p.id for k, p in projects.items()}}
+
+    client = TestClient(app)
+
+    def headers(name: str) -> dict[str, str]:
+        r = client.post("/auth/login", data={"username": f"{name}@test.dev",
+                                             "password": PASSWORD})
+        return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    return type("World", (), {"ids": ids, "client": client, "headers": staticmethod(headers)})
