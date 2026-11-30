@@ -1,4 +1,4 @@
-# db + api (migrations run when the api starts). The Streamlit "ui" service is added in Phase 7.
+# db + api (migrations run when the api starts) + ui (Streamlit client of the api).
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -32,6 +32,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
