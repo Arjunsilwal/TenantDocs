@@ -64,3 +64,29 @@ def world():
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
     return type("World", (), {"ids": ids, "client": client, "headers": staticmethod(headers)})
+
+
+@pytest.fixture(autouse=True)
+def fake_embeddings(monkeypatch):
+    """Tests never download or run the real model: deterministic fake vectors instead."""
+    import hashlib
+
+    from app.models import EMBEDDING_DIM
+    from app.rag import embeddings
+
+    def fake_embed(texts):
+        out = []
+        for t in texts:
+            seed = hashlib.sha256(t.encode()).digest()
+            out.append([seed[i % len(seed)] / 255.0 for i in range(EMBEDDING_DIM)])
+        return out
+
+    monkeypatch.setattr(embeddings, "embed", fake_embed)
+
+
+@pytest.fixture(autouse=True)
+def tmp_storage(tmp_path, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "storage"))
+    return tmp_path / "storage"
