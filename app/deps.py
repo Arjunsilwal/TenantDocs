@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import User
+from app.models import Membership, User
 from app.security import decode_access_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -28,3 +28,32 @@ def get_current_user(
     if user is None or not user.is_active:
         raise unauthorized
     return user
+
+
+def require_superadmin(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if not user.is_superadmin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Super admin only")
+    return user
+
+
+def require_role(role: str):
+    """Authorization: the user must belong to {project_id} with at least `role`.
+
+    The membership is read from the database on every request (never from the token),
+    so removing someone takes effect immediately. Not a member, or too low a role: 403.
+    Roles: "member" (admins also pass) and "admin".
+    """
+    if role not in ("admin", "member"):
+        raise ValueError(f"unknown role {role!r}")
+
+    def checker(
+        project_id: int,
+        user: Annotated[User, Depends(get_current_user)],
+        db: Annotated[Session, Depends(get_db)],
+    ) -> Membership:
+        membership = db.get(Membership, (user.id, project_id))
+        if membership is None or (role == "admin" and membership.role != "admin"):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Forbidden")
+        return membership
+
+    return checker
