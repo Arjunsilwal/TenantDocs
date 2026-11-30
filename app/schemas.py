@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Token(BaseModel):
@@ -51,3 +51,16 @@ class MemberOut(BaseModel):
     user_id: int
     project_id: int
     role: str
+
+
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    filename: str
+    content_type: str
+    size_bytes: int
+    status: str
+    error: str | None
+    num_chunks: int
