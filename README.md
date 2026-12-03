@@ -23,7 +23,9 @@ python scripts/demo_isolation.py  # the cross-tenant attack demo
 ```
 
 - API and interactive docs: http://localhost:8000/docs
-- UI: http://localhost:8501
+- UI: http://localhost:8501. Use **Sign up as a company admin** to create your own company
+  workspace; as its admin, open the **Users** tab to create logins for your people (they can
+  log in straight away) and the **Documents** tab to upload your company's knowledge.
 - Seeded logins (password `demo-password-1`, local demos only): `alice@acme.dev` (Acme
   admin), `bob@acme.dev` (Acme user), `gina@globex.dev` (Globex admin), `gus@globex.dev`
   (Globex user), `root@tenantdocs.dev` (super admin).
@@ -66,7 +68,7 @@ Without a Claude key the first row is reported `SKIP`, never `PASS`.
 | Role | Scope | Can do |
 |------|-------|--------|
 | Super admin | Platform | Create projects and users, add members, grant the `admin` role |
-| Project admin | One project | Upload, list, delete that project's documents; add standard users; ask questions |
+| Project admin (company admin) | One project | Signs up on their own; uploads, lists, deletes that project's documents; creates their company's users; asks questions |
 | Standard user | One project | Ask questions about that project's documents |
 
 Roles live on the membership, so one person can be an admin in one project and have no access
@@ -78,7 +80,10 @@ automatically a member of any project.
 
 | Method and path | Who | What |
 |-----------------|-----|------|
+| `POST /auth/signup` | anyone | `{email, password, company_name}`: creates the user, a new company (project) and an admin membership, returns a JWT |
 | `POST /auth/login` | anyone | email (as `username`) + password in, JWT out |
+| `POST /projects/{id}/users` | that project's admin | create a new login (always a standard user) inside the company |
+| `GET /projects/{id}/members` | that project's admin | the company's own users and roles |
 | `GET /auth/me` | logged in | profile and your projects with roles |
 | `GET /projects` | logged in | only the projects you belong to |
 | `POST /admin/projects`, `POST /admin/users` | super admin | create a project / user |
@@ -122,6 +127,7 @@ runs lint and the whole suite against a pgvector service container on every push
 | Suite | Proves |
 |-------|--------|
 | `test_auth.py` | wrong password, missing, expired and tampered tokens all get 401 |
+| `test_signup.py` | sign-up, admin-created users can log in, an admin cannot touch or list another company's users, no way to self-grant super admin |
 | `test_rbac.py` | role matrix; members get 403 on admin routes; only a super admin grants `admin` |
 | `test_isolation.py` | RLS with no `WHERE` sees one project, no tenant sees nothing, cross-project writes fail, no leak between pooled connections |
 | `test_ingest.py` | upload reaches `ready`, chunks carry the project id, 415/413, hostile filenames, IDOR gives 404 |

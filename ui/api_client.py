@@ -36,6 +36,23 @@ class ApiClient:
         self.token = data["access_token"]
         return self.token
 
+    def signup(self, email: str, password: str, company_name: str) -> str:
+        data = self._request(
+            "POST",
+            "/auth/signup",
+            json={"email": email, "password": password, "company_name": company_name},
+        )
+        self.token = data["access_token"]
+        return self.token
+
+    def list_members(self, project_id: int) -> list[dict]:
+        return self._request("GET", f"/projects/{project_id}/members")
+
+    def create_user(self, project_id: int, email: str, password: str) -> dict:
+        return self._request(
+            "POST", f"/projects/{project_id}/users", json={"email": email, "password": password}
+        )
+
     def me(self) -> dict:
         return self._request("GET", "/auth/me")
 

@@ -79,3 +79,18 @@ def test_unreachable_api_is_reported_not_crashed():
     with pytest.raises(ApiError) as e:
         client.me()
     assert e.value.status == 0 and "Cannot reach" in e.value.detail
+
+
+def test_signup_then_create_user_then_new_user_logs_in(api, world):
+    admin = api()
+    admin.signup("boss@corp.dev", "long-enough-pw", "Corp")
+    pid = admin.me()["projects"][0]["project_id"]
+    admin.create_user(pid, "staff@corp.dev", "staff-password")
+    assert {m["email"] for m in admin.list_members(pid)} == {"boss@corp.dev", "staff@corp.dev"}
+
+    staff = api()
+    staff.login("staff@corp.dev", "staff-password")
+    assert staff.me()["projects"][0]["role"] == "member"
+    with pytest.raises(ApiError) as e:
+        staff.create_user(pid, "x@corp.dev", "long-enough-pw")
+    assert e.value.status == 403

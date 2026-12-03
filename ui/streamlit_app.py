@@ -36,7 +36,8 @@ def show_login() -> None:
     st.title("📄 TenantDocs")
     if flash := st.session_state.pop("flash", None):
         st.warning(flash)
-    with st.form("login"):
+    login_tab, signup_tab = st.tabs(["Log in", "Sign up as a company admin"])
+    with login_tab, st.form("login"):
         email = st.text_input("Email")
         password = st.text_input("Password", type="password")
         if st.form_submit_button("Log in", type="primary"):
@@ -48,6 +49,23 @@ def show_login() -> None:
                 st.rerun()
             except ApiError as exc:
                 st.error("Incorrect email or password." if exc.status == 401 else exc.detail)
+    with signup_tab:
+        st.caption(
+            "Create your company's own private workspace. You become its admin, upload "
+            "your own documents and add your own users. Nobody outside it can see them."
+        )
+        with st.form("signup"):
+            company = st.text_input("Company name")
+            s_email = st.text_input("Your email")
+            s_password = st.text_input("Password (8+ characters)", type="password")
+            if st.form_submit_button("Create company account", type="primary"):
+                try:
+                    api = client()
+                    st.session_state["token"] = api.signup(s_email, s_password, company)
+                    st.session_state["me"] = api.me()
+                    st.rerun()
+                except ApiError as exc:
+                    st.error(exc.detail)
 
 
 def api_call(fn, *args):
@@ -151,6 +169,29 @@ def show_admin(project: dict) -> None:
     table(pid, polling=processing)
 
 
+def show_users(project: dict) -> None:
+    """Admin: create logins inside this company and see who has access."""
+    pid = project["project_id"]
+    st.caption(f"People who can sign in to {project['name']} and ask questions.")
+    with st.form(f"add_user_{pid}", clear_on_submit=True):
+        email = st.text_input("New user's email")
+        password = st.text_input("Temporary password (8+ characters)", type="password")
+        if st.form_submit_button("Create user", type="primary"):
+            try:
+                api_call(client().create_user, pid, email, password)
+                st.success(f"{email} can now log in with that password.")
+            except ApiError as exc:
+                st.error(exc.detail)
+    try:
+        members = api_call(client().list_members, pid)
+    except ApiError as exc:
+        st.error(exc.detail)
+        return
+    st.subheader(f"Users ({len(members)})")
+    for m in members:
+        st.write(f"{m['email']} — {m['role']}")
+
+
 def show_app() -> None:
     me = st.session_state["me"]
     projects = me["projects"]
@@ -165,17 +206,19 @@ def show_app() -> None:
         if st.button("Log out"):
             logout()
     if not projects:
-        st.info("Ask a platform administrator to add you to a project.")
+        st.info("Ask your company admin to add you, or sign up to create your own company.")
         return
 
     project = next(p for p in projects if p["project_id"] == chosen)
     st.header(project["name"])
     if project["role"] == "admin":
-        chat_tab, docs_tab = st.tabs(["💬 Ask", "📁 Documents"])
+        chat_tab, docs_tab, users_tab = st.tabs(["💬 Ask", "📁 Documents", "👥 Users"])
         with chat_tab:
             show_chat(project)
         with docs_tab:
             show_admin(project)
+        with users_tab:
+            show_users(project)
     else:
         show_chat(project)
 
