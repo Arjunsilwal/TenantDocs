@@ -53,6 +53,14 @@ class ApiClient:
             "POST", f"/projects/{project_id}/users", json={"email": email, "password": password}
         )
 
+    def get_settings(self, project_id: int) -> dict:
+        return self._request("GET", f"/projects/{project_id}/settings")
+
+    def set_model(self, project_id: int, llm_model: str) -> dict:
+        return self._request(
+            "PUT", f"/projects/{project_id}/settings", json={"llm_model": llm_model}
+        )
+
     def me(self) -> dict:
         return self._request("GET", "/auth/me")
 

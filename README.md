@@ -25,7 +25,8 @@ python scripts/demo_isolation.py  # the cross-tenant attack demo
 - API and interactive docs: http://localhost:8000/docs
 - UI: http://localhost:8501. Use **Sign up as a company admin** to create your own company
   workspace; as its admin, open the **Users** tab to create logins for your people (they can
-  log in straight away) and the **Documents** tab to upload your company's knowledge.
+  log in straight away) the **Documents** tab to upload your company's knowledge, and **Settings** to pick the Claude
+  model that answers your company's questions.
 - Seeded logins (password `demo-password-1`, local demos only): `alice@acme.dev` (Acme
   admin), `bob@acme.dev` (Acme user), `gina@globex.dev` (Globex admin), `gus@globex.dev`
   (Globex user), `root@tenantdocs.dev` (super admin).
@@ -84,6 +85,7 @@ automatically a member of any project.
 | `POST /auth/login` | anyone | email (as `username`) + password in, JWT out |
 | `POST /projects/{id}/users` | that project's admin | create a new login (always a standard user) inside the company |
 | `GET /projects/{id}/members` | that project's admin | the company's own users and roles |
+| `GET`/`PUT /projects/{id}/settings` | that project's admin | read / change the Claude model that answers this company's questions (allowlist: Haiku, Sonnet, Opus, Fable; default `LLM_MODEL`) |
 | `GET /auth/me` | logged in | profile and your projects with roles |
 | `GET /projects` | logged in | only the projects you belong to |
 | `POST /admin/projects`, `POST /admin/users` | super admin | create a project / user |
@@ -128,6 +130,7 @@ runs lint and the whole suite against a pgvector service container on every push
 |-------|--------|
 | `test_auth.py` | wrong password, missing, expired and tampered tokens all get 401 |
 | `test_signup.py` | sign-up, admin-created users can log in, an admin cannot touch or list another company's users, no way to self-grant super admin |
+| `test_model_choice.py` | admin picks a model, it is the one sent to Claude, unknown models are rejected, other companies and standard users are denied, companies keep independent choices |
 | `test_rbac.py` | role matrix; members get 403 on admin routes; only a super admin grants `admin` |
 | `test_isolation.py` | RLS with no `WHERE` sees one project, no tenant sees nothing, cross-project writes fail, no leak between pooled connections |
 | `test_ingest.py` | upload reaches `ready`, chunks carry the project id, 415/413, hostile filenames, IDOR gives 404 |

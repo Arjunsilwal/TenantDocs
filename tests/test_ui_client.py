@@ -94,3 +94,13 @@ def test_signup_then_create_user_then_new_user_logs_in(api, world):
     with pytest.raises(ApiError) as e:
         staff.create_user(pid, "x@corp.dev", "long-enough-pw")
     assert e.value.status == 403
+
+
+def test_admin_can_switch_model_through_client(api, world):
+    admin = api("alice")
+    pid = world.ids["Acme"]
+    assert admin.get_settings(pid)["is_default"] is True
+    assert admin.set_model(pid, "claude-haiku-5-5")["llm_model"] == "claude-haiku-5-5"
+    with pytest.raises(ApiError) as e:
+        api("bob").set_model(pid, "claude-haiku-5-5")
+    assert e.value.status == 403

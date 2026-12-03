@@ -42,6 +42,8 @@ class Project(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The company's chosen LLM; NULL means "use the server default" (settings.llm_model).
+    llm_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="project")
 

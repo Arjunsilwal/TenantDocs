@@ -105,3 +105,18 @@ class QueryResponse(BaseModel):
     answer: str
     found: bool
     sources: list[Source]
+
+
+class ModelOption(BaseModel):
+    id: str
+    label: str
+
+
+class ProjectSettings(BaseModel):
+    llm_model: str  # the model in effect (the company's choice, else the server default)
+    is_default: bool
+    available_models: list[ModelOption]
+
+
+class ProjectSettingsUpdate(BaseModel):
+    llm_model: str

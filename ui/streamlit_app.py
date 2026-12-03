@@ -192,6 +192,33 @@ def show_users(project: dict) -> None:
         st.write(f"{m['email']} — {m['role']}")
 
 
+def show_settings(project: dict) -> None:
+    """Admin: choose which Claude model answers this company's questions."""
+    pid = project["project_id"]
+    try:
+        current = api_call(client().get_settings, pid)
+    except ApiError as exc:
+        st.error(exc.detail)
+        return
+    labels = {m["id"]: m["label"] for m in current["available_models"]}
+    ids = list(labels)
+    chosen = st.selectbox(
+        "AI model for answering questions",
+        ids,
+        index=ids.index(current["llm_model"]) if current["llm_model"] in ids else 0,
+        format_func=labels.get,
+        key=f"model_{pid}",
+    )
+    st.caption("Applies to everyone in your company. Larger models are more capable but "
+               "slower and cost more per question.")
+    if st.button("Save model", type="primary", key=f"save_model_{pid}"):
+        try:
+            api_call(client().set_model, pid, chosen)
+            st.success(f"Now using {labels[chosen]}.")
+        except ApiError as exc:
+            st.error(exc.detail)
+
+
 def show_app() -> None:
     me = st.session_state["me"]
     projects = me["projects"]
@@ -212,13 +239,17 @@ def show_app() -> None:
     project = next(p for p in projects if p["project_id"] == chosen)
     st.header(project["name"])
     if project["role"] == "admin":
-        chat_tab, docs_tab, users_tab = st.tabs(["💬 Ask", "📁 Documents", "👥 Users"])
+        chat_tab, docs_tab, users_tab, settings_tab = st.tabs(
+            ["💬 Ask", "📁 Documents", "👥 Users", "⚙️ Settings"]
+        )
         with chat_tab:
             show_chat(project)
         with docs_tab:
             show_admin(project)
         with users_tab:
             show_users(project)
+        with settings_tab:
+            show_settings(project)
     else:
         show_chat(project)
 

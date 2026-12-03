@@ -15,10 +15,11 @@ class FakeLLM:
     """Records every call; answers by citing every document it was given."""
 
     def __init__(self, reply=None):
-        self.calls, self.reply = [], reply
+        self.calls, self.models, self.reply = [], [], reply
 
-    def __call__(self, system, user):
+    def __call__(self, system, user, model=None):
         self.calls.append((system, user))
+        self.models.append(model)
         if self.reply is not None:
             return self.reply
         count = user.count("<document ")

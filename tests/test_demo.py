@@ -31,7 +31,7 @@ def bow_embed(texts):
     return out
 
 
-def quoting_llm(system, user):
+def quoting_llm(system, user, model=None):
     first = re.search(r'<document index="(\d+)".*?>\n(.*?)\n</document>', user, re.S)
     return f"{first.group(2).strip()} [{first.group(1)}]"
 

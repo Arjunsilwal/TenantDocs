@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.deps import tenant_db
+from app.models import Project
 from app.rag import llm, prompts
 from app.rag.retrieval import retrieve
 from app.schemas import QueryRequest, QueryResponse, Source
@@ -23,9 +24,13 @@ def query(project_id: int, body: QueryRequest, db: MemberDB) -> QueryResponse:
     if not result.chunks or result.best_similarity < settings.min_similarity:
         return NOT_FOUND
 
+    project = db.get(Project, project_id)
+    model = project.llm_model if project else None
     try:
         answer = llm.generate(
-            prompts.SYSTEM_PROMPT, prompts.build_user_message(body.question, result.chunks)
+            prompts.SYSTEM_PROMPT,
+            prompts.build_user_message(body.question, result.chunks),
+            model=model,
         )
     except llm.LLMUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
