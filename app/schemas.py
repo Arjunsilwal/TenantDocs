@@ -53,6 +53,27 @@ class MemberOut(BaseModel):
     role: str
 
 
+class SignupRequest(BaseModel):
+    """Public sign-up: creates the person, their company (a project) and makes them its admin."""
+
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    company_name: str = Field(min_length=1, max_length=200)
+
+
+class MemberCreate(BaseModel):
+    """A company admin creating a login for a new person inside their own company."""
+
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+
+class MemberListItem(BaseModel):
+    user_id: int
+    email: str
+    role: str
+
+
 class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
