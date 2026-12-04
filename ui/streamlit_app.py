@@ -193,28 +193,71 @@ def show_users(project: dict) -> None:
 
 
 def show_settings(project: dict) -> None:
-    """Admin: choose which Claude model answers this company's questions."""
+    """Admin: use the platform's Claude (default) or the company's own provider + API key."""
     pid = project["project_id"]
     try:
         current = api_call(client().get_settings, pid)
     except ApiError as exc:
         st.error(exc.detail)
         return
-    labels = {m["id"]: m["label"] for m in current["available_models"]}
-    ids = list(labels)
-    chosen = st.selectbox(
-        "AI model for answering questions",
-        ids,
-        index=ids.index(current["llm_model"]) if current["llm_model"] in ids else 0,
-        format_func=labels.get,
-        key=f"model_{pid}",
-    )
-    st.caption("Applies to everyone in your company. Larger models are more capable but "
-               "slower and cost more per question.")
-    if st.button("Save model", type="primary", key=f"save_model_{pid}"):
+
+    use_own = st.radio(
+        "Which AI answers your company's questions?",
+        ["Platform default (Claude, included)", "My own API key (OpenAI, Gemini, Claude...)"],
+        index=1 if current["provider"] != "default" else 0,
+        key=f"mode_{pid}",
+    ).startswith("My own")
+
+    api_key = None
+    if not use_own:
+        labels = {m["id"]: m["label"] for m in current["available_models"]}
+        ids = list(labels)
+        provider = "default"
+        model = st.selectbox(
+            "Model", ids, format_func=labels.get, key=f"model_{pid}",
+            index=ids.index(current["llm_model"]) if current["llm_model"] in ids else 0,
+        )
+    else:
+        providers = {p["id"]: p for p in current["providers"]}
+        pids = list(providers)
+        provider = st.selectbox(
+            "Provider", pids, format_func=lambda i: providers[i]["label"], key=f"prov_{pid}",
+            index=pids.index(current["provider"]) if current["provider"] in pids else 0,
+        )
+        suggestions = providers[provider]["models"]
+        choice = st.selectbox(
+            "Model", [*suggestions, "Other (type a model name)"], key=f"pmodel_{pid}_{provider}",
+            index=(suggestions.index(current["llm_model"])
+                   if current["provider"] == provider and current["llm_model"] in suggestions
+                   else 0),
+        )
+        model = (
+            st.text_input("Model name", key=f"custom_{pid}_{provider}")
+            if choice.startswith("Other") else choice
+        )
+        same = current["has_own_key"] and current["provider"] == provider
+        api_key = st.text_input(
+            "API key", type="password", key=f"key_{pid}_{provider}",
+            placeholder=f"Saved ({current['key_hint']}). Leave empty to keep it."
+            if same else "Paste your API key",
+        ) or None
+        st.caption(
+            "Your key is stored encrypted and is never shown again. Pieces of your documents "
+            "are sent to this provider to answer questions, and usage is billed to your account."
+        )
+
+    left, right, _ = st.columns([1.6, 1, 3])
+    if left.button("Test connection", key=f"test_{pid}"):
         try:
-            api_call(client().set_model, pid, chosen)
-            st.success(f"Now using {labels[chosen]}.")
+            result = api_call(client().test_settings, pid, provider, model, api_key)
+            (st.success if result["ok"] else st.error)(result["message"])
+        except ApiError as exc:
+            st.error(exc.detail)
+    if right.button("Save", type="primary", key=f"save_{pid}"):
+        try:
+            saved = api_call(client().update_settings, pid, provider, model, api_key)
+            where = "the platform's Claude" if saved["provider"] == "default" else saved["provider"]
+            st.success(f"Saved. Now answering with {saved['llm_model']} via {where}.")
         except ApiError as exc:
             st.error(exc.detail)
 

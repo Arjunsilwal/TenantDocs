@@ -26,7 +26,9 @@ python scripts/demo_isolation.py  # the cross-tenant attack demo
 - UI: http://localhost:8501. Use **Sign up as a company admin** to create your own company
   workspace; as its admin, open the **Users** tab to create logins for your people (they can
   log in straight away) the **Documents** tab to upload your company's knowledge, and **Settings** to pick the Claude
-  model that answers your company's questions.
+  model that answers your company's questions. By default your company uses the platform's
+  Claude; to use your own OpenAI, Gemini or Anthropic account instead, choose "My own API key",
+  paste the key and click Save.
 - Seeded logins (password `demo-password-1`, local demos only): `alice@acme.dev` (Acme
   admin), `bob@acme.dev` (Acme user), `gina@globex.dev` (Globex admin), `gus@globex.dev`
   (Globex user), `root@tenantdocs.dev` (super admin).
@@ -85,7 +87,8 @@ automatically a member of any project.
 | `POST /auth/login` | anyone | email (as `username`) + password in, JWT out |
 | `POST /projects/{id}/users` | that project's admin | create a new login (always a standard user) inside the company |
 | `GET /projects/{id}/members` | that project's admin | the company's own users and roles |
-| `GET`/`PUT /projects/{id}/settings` | that project's admin | read / change the Claude model that answers this company's questions (allowlist: Haiku, Sonnet, Opus, Fable; default `LLM_MODEL`) |
+| `GET`/`PUT /projects/{id}/settings` | that project's admin | read / change how this company is answered: the platform's Claude (default, allowlisted models) or the company's own provider (`anthropic`, `openai`, `gemini`) + API key. The key is encrypted and never returned (only its last 4 characters) |
+| `POST /projects/{id}/settings/test` | that project's admin | try a provider/model/key with one tiny request, without saving |
 | `GET /auth/me` | logged in | profile and your projects with roles |
 | `GET /projects` | logged in | only the projects you belong to |
 | `POST /admin/projects`, `POST /admin/users` | super admin | create a project / user |
@@ -110,6 +113,7 @@ Set in `.env` (see [.env.example](.env.example)). Never commit `.env`.
 | `APP_DB_PASSWORD`, `APP_DATABASE_URL` | The restricted `tenantdocs_app` role the API serves requests with. Keep the two in sync. |
 | `ANTHROPIC_API_KEY` | Claude. Model is `LLM_MODEL` (default `claude-sonnet-5-5`). |
 | `MIN_SIMILARITY` | Best-match cosine similarity below which the API answers with the fallback without calling the LLM (default 0.55, calibrated on bge-small; tune on your own documents). |
+| `ENCRYPTION_KEY` | Fernet key that encrypts companies' own API keys at rest. Empty = derived from `SECRET_KEY` (fine for dev; set it in production; generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`). Changing it makes saved keys unreadable, so admins re-enter them. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `MAX_UPLOAD_BYTES`, `TOP_K`, `STORAGE_DIR` | Defaults: 60, 10 MB, 6, `storage`. |
 
 ## Development
@@ -131,6 +135,7 @@ runs lint and the whole suite against a pgvector service container on every push
 | `test_auth.py` | wrong password, missing, expired and tampered tokens all get 401 |
 | `test_signup.py` | sign-up, admin-created users can log in, an admin cannot touch or list another company's users, no way to self-grant super admin |
 | `test_model_choice.py` | admin picks a model, it is the one sent to Claude, unknown models are rejected, other companies and standard users are denied, companies keep independent choices |
+| `test_providers.py` | own provider and key: encrypted in the DB, never returned or echoed, only that company's key is used, switching back deletes it, OpenAI/Gemini calls routed correctly |
 | `test_rbac.py` | role matrix; members get 403 on admin routes; only a super admin grants `admin` |
 | `test_isolation.py` | RLS with no `WHERE` sees one project, no tenant sees nothing, cross-project writes fail, no leak between pooled connections |
 | `test_ingest.py` | upload reaches `ready`, chunks carry the project id, 415/413, hostile filenames, IDOR gives 404 |

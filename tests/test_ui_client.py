@@ -104,3 +104,14 @@ def test_admin_can_switch_model_through_client(api, world):
     with pytest.raises(ApiError) as e:
         api("bob").set_model(pid, "claude-haiku-5-5")
     assert e.value.status == 403
+
+
+def test_client_saves_own_provider_and_tests_connection(api, world, monkeypatch):
+    from app.rag import llm as real
+
+    monkeypatch.setattr(real, "generate", lambda *a, **k: "OK")
+    admin, pid = api("alice"), world.ids["Acme"]
+    assert admin.test_settings(pid, "openai", "gpt-4o", "sk-abcdefgh1234")["ok"] is True
+    saved = admin.update_settings(pid, "openai", "gpt-4o", "sk-abcdefgh1234")
+    assert saved["provider"] == "openai" and saved["key_hint"] == "…1234"
+    assert "sk-abcdefgh1234" not in str(saved)

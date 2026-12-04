@@ -56,9 +56,26 @@ class ApiClient:
     def get_settings(self, project_id: int) -> dict:
         return self._request("GET", f"/projects/{project_id}/settings")
 
-    def set_model(self, project_id: int, llm_model: str) -> dict:
+    def update_settings(
+        self, project_id: int, provider: str, llm_model: str, api_key: str | None = None
+    ) -> dict:
         return self._request(
-            "PUT", f"/projects/{project_id}/settings", json={"llm_model": llm_model}
+            "PUT",
+            f"/projects/{project_id}/settings",
+            json={"provider": provider, "llm_model": llm_model, "api_key": api_key},
+        )
+
+    def set_model(self, project_id: int, llm_model: str) -> dict:
+        """Platform default Claude with the given model."""
+        return self.update_settings(project_id, "default", llm_model)
+
+    def test_settings(
+        self, project_id: int, provider: str, llm_model: str, api_key: str | None = None
+    ) -> dict:
+        return self._request(
+            "POST",
+            f"/projects/{project_id}/settings/test",
+            json={"provider": provider, "llm_model": llm_model, "api_key": api_key},
         )
 
     def me(self) -> dict:
