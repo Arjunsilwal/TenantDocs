@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import crypto
 from app.config import settings
 from app.deps import tenant_db
 from app.models import Project
@@ -26,11 +27,23 @@ def query(project_id: int, body: QueryRequest, db: MemberDB) -> QueryResponse:
 
     project = db.get(Project, project_id)
     model = project.llm_model if project else None
+    provider = project.llm_provider if project else None
+    api_key = None
+    if project and project.llm_api_key_encrypted:
+        try:
+            api_key = crypto.decrypt(project.llm_api_key_encrypted)
+        except crypto.KeyUnreadable:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "This company's saved API key cannot be read. An admin must re-enter it.",
+            ) from None
     try:
         answer = llm.generate(
             prompts.SYSTEM_PROMPT,
             prompts.build_user_message(body.question, result.chunks),
             model=model,
+            provider=provider,
+            api_key=api_key,
         )
     except llm.LLMUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc

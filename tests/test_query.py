@@ -17,7 +17,7 @@ class FakeLLM:
     def __init__(self, reply=None):
         self.calls, self.models, self.reply = [], [], reply
 
-    def __call__(self, system, user, model=None):
+    def __call__(self, system, user, model=None, provider=None, api_key=None):
         self.calls.append((system, user))
         self.models.append(model)
         if self.reply is not None:

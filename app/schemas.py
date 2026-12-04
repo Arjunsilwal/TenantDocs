@@ -112,11 +112,30 @@ class ModelOption(BaseModel):
     label: str
 
 
+class ProviderOption(BaseModel):
+    id: str
+    label: str
+    models: list[str]  # suggestions; with your own key any model your key supports works
+
+
 class ProjectSettings(BaseModel):
+    provider: str  # "default" (the platform's Claude) or "anthropic" | "openai" | "gemini"
     llm_model: str  # the model in effect (the company's choice, else the server default)
-    is_default: bool
-    available_models: list[ModelOption]
+    is_default: bool  # True = nothing chosen yet, using the platform default model
+    has_own_key: bool
+    key_hint: str | None  # "…1234": the only part of a key that is ever shown
+    available_models: list[ModelOption]  # models offered on the platform's key
+    providers: list[ProviderOption]  # providers usable with your own key
 
 
 class ProjectSettingsUpdate(BaseModel):
-    llm_model: str
+    # api_key has no length rule on purpose: validation errors echo the offending input,
+    # and a key must never be echoed back.
+    provider: str = "default"
+    llm_model: str = ""
+    api_key: str | None = None
+
+
+class ConnectionResult(BaseModel):
+    ok: bool
+    message: str
