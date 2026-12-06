@@ -12,11 +12,17 @@ import streamlit as st
 
 sys.path.append(str(Path(__file__).parent))
 from api_client import ApiClient, ApiError  # noqa: E402
+from styles import avatar, brand, esc, inject_css, pill, row, user_chip  # noqa: E402
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
-STATUS_ICON = {"processing": "🟡 processing", "ready": "🟢 ready", "failed": "🔴 failed"}
+SUGGESTIONS = [
+    "Summarize the key points",
+    "List the main policies",
+    "Any important dates?",
+]
 
 st.set_page_config(page_title="TenantDocs", page_icon="📄", layout="wide")
+inject_css()
 
 
 def client() -> ApiClient:
@@ -32,33 +38,53 @@ def logout(message: str | None = None) -> None:
     st.rerun()
 
 
+HERO = f"""
+<div class="hero">
+  {brand()}
+  <h1>Your company's documents, answered.</h1>
+  <p>A private AI workspace for every company. Upload your files, add your team, and get
+     cited answers from your own knowledge, never anyone else's.</p>
+  <ul>
+    <li><span class="ic">🔒</span><span><b>Isolated by design.</b> Each company only ever
+        sees its own documents and users.</span></li>
+    <li><span class="ic">📎</span><span><b>Answers with sources.</b> Every answer cites the
+        file, page and section it came from.</span></li>
+    <li><span class="ic">🔑</span><span><b>Your AI, your choice.</b> Use the built-in Claude
+        or connect your own OpenAI, Gemini or Anthropic key.</span></li>
+  </ul>
+</div>
+"""
+
+
 def show_login() -> None:
-    st.title("📄 TenantDocs")
-    if flash := st.session_state.pop("flash", None):
-        st.warning(flash)
-    login_tab, signup_tab = st.tabs(["Log in", "Sign up as a company admin"])
-    with login_tab, st.form("login"):
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        if st.form_submit_button("Log in", type="primary"):
-            try:
-                api = client()
-                token = api.login(email, password)
-                st.session_state["token"] = token
-                st.session_state["me"] = api.me()
-                st.rerun()
-            except ApiError as exc:
-                st.error("Incorrect email or password." if exc.status == 401 else exc.detail)
-    with signup_tab:
-        st.caption(
-            "Create your company's own private workspace. You become its admin, upload "
-            "your own documents and add your own users. Nobody outside it can see them."
-        )
-        with st.form("signup"):
+    hero_col, form_col = st.columns([1.15, 1], gap="large")
+    hero_col.markdown(HERO, unsafe_allow_html=True)
+    with form_col, st.container(border=True):
+        if flash := st.session_state.pop("flash", None):
+            st.warning(flash)
+        login_tab, signup_tab = st.tabs(["Log in", "Create a company"])
+        with login_tab, st.form("login", border=False):
+            st.markdown("#### Welcome back")
+            email = st.text_input("Email", placeholder="you@company.com")
+            password = st.text_input("Password", type="password")
+            if st.form_submit_button("Log in", type="primary", use_container_width=True):
+                try:
+                    api = client()
+                    token = api.login(email, password)
+                    st.session_state["token"] = token
+                    st.session_state["me"] = api.me()
+                    st.rerun()
+                except ApiError as exc:
+                    st.error("Incorrect email or password." if exc.status == 401 else exc.detail)
+        with signup_tab, st.form("signup", border=False):
+            st.markdown("#### Start your workspace")
+            st.caption("You become your company's admin: upload your documents and add your "
+                       "own users. Nobody outside it can see them.")
             company = st.text_input("Company name")
-            s_email = st.text_input("Your email")
+            s_email = st.text_input("Your email", placeholder="you@company.com")
             s_password = st.text_input("Password (8+ characters)", type="password")
-            if st.form_submit_button("Create company account", type="primary"):
+            if st.form_submit_button("Create company account", type="primary",
+                                     use_container_width=True):
                 try:
                     api = client()
                     st.session_state["token"] = api.signup(s_email, s_password, company)
@@ -95,7 +121,21 @@ def show_chat(project: dict) -> None:
             if msg.get("sources"):
                 render_sources(msg["sources"])
 
-    if question := st.chat_input(f"Ask about {project['name']}'s documents"):
+    if not history:
+        st.markdown(
+            f'<div class="empty"><div class="icon">💬</div>'
+            f"<h3>Ask anything about {esc(project['name'])}'s documents</h3>"
+            "<p>Answers come only from your company's files, with the sources shown.</p></div>",
+            unsafe_allow_html=True,
+        )
+        for col, text in zip(st.columns(len(SUGGESTIONS)), SUGGESTIONS, strict=True):
+            if col.button(text, key=f"sugg_{project['project_id']}_{text}",
+                          use_container_width=True):
+                st.session_state["pending_q"] = text
+                st.rerun()
+
+    typed = st.chat_input(f"Ask about {project['name']}'s documents")
+    if question := typed or st.session_state.pop("pending_q", None):
         history.append({"role": "user", "content": question})
         with st.chat_message("user"):
             st.markdown(question)
@@ -126,44 +166,49 @@ def documents_table(project_id: int, polling: bool = False) -> None:
     if not docs:
         st.info("No documents yet. Upload a PDF, Markdown or text file above.")
         return
-    widths = [4, 2, 1.5, 1.5, 1.8]
-    header = st.columns(widths)
-    for col, title in zip(header, ["File", "Status", "Chunks", "Size", ""], strict=True):
-        col.markdown(f"**{title}**")
+    widths = [4, 1.6, 1.5, 1.5, 2]
     for d in docs:
-        c = st.columns(widths)
-        c[0].write(d["filename"])
-        c[1].write(STATUS_ICON.get(d["status"], d["status"]))
-        if d.get("error"):
-            c[1].caption(d["error"])
-        c[2].write(d["num_chunks"])
-        c[3].write(f"{d['size_bytes'] / 1024:.1f} KB")
-        if c[4].button("Delete", key=f"del_{d['id']}"):
-            try:
-                api_call(client().delete_document, project_id, d["id"])
-                st.rerun()
-            except ApiError as exc:
-                st.error(exc.detail)
+        with st.container(border=True):
+            c = st.columns(widths, vertical_alignment="center")
+            c[0].markdown(f"**{esc(d['filename'])}**", unsafe_allow_html=True)
+            c[1].markdown(pill(d["status"], d["status"]), unsafe_allow_html=True)
+            if d.get("error"):
+                c[1].caption(d["error"])
+            c[2].caption(f"{d['num_chunks']} chunk{'' if d['num_chunks'] == 1 else 's'}")
+            c[3].caption(f"{d['size_bytes'] / 1024:.1f} KB")
+            if c[4].button("Delete", key=f"del_{d['id']}", use_container_width=True):
+                try:
+                    api_call(client().delete_document, project_id, d["id"])
+                    st.rerun()
+                except ApiError as exc:
+                    st.error(exc.detail)
 
 
 def show_admin(project: dict) -> None:
     pid = project["project_id"]
-    uploaded = st.file_uploader("Upload a document", type=["pdf", "md", "txt"],
-                                key=f"upload_{pid}_{st.session_state.get('upload_n', 0)}")
-    if uploaded is not None and st.button("Upload", type="primary"):
-        try:
-            api_call(client().upload_document, pid, uploaded.name, uploaded.getvalue())
-            st.session_state["upload_n"] = st.session_state.get("upload_n", 0) + 1  # reset widget
-            st.rerun()
-        except ApiError as exc:
-            st.error(exc.detail)
-    st.subheader("Documents")
-    try:
-        processing = any(
-            d["status"] == "processing" for d in api_call(client().list_documents, pid)
+    with st.container(border=True):
+        st.markdown("##### Upload knowledge")
+        uploaded = st.file_uploader(
+            "PDF, Markdown or text, up to 10 MB", type=["pdf", "md", "txt"],
+            key=f"upload_{pid}_{st.session_state.get('upload_n', 0)}",
         )
+        if uploaded is not None and st.button("Upload", type="primary"):
+            try:
+                api_call(client().upload_document, pid, uploaded.name, uploaded.getvalue())
+                st.session_state["upload_n"] = st.session_state.get("upload_n", 0) + 1
+                st.rerun()
+            except ApiError as exc:
+                st.error(exc.detail)
+    try:
+        docs = api_call(client().list_documents, pid)
     except ApiError:
-        processing = False
+        docs = []
+    processing = any(d["status"] == "processing" for d in docs)
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Documents", len(docs))
+    m2.metric("Ready", sum(d["status"] == "ready" for d in docs))
+    m3.metric("Processing", sum(d["status"] == "processing" for d in docs))
+    st.markdown("##### Your documents")
     # Only poll while something is processing, so the page is otherwise idle.
     table = st.fragment(documents_table, run_every="3s" if processing else None)
     table(pid, polling=processing)
@@ -172,24 +217,30 @@ def show_admin(project: dict) -> None:
 def show_users(project: dict) -> None:
     """Admin: create logins inside this company and see who has access."""
     pid = project["project_id"]
-    st.caption(f"People who can sign in to {project['name']} and ask questions.")
-    with st.form(f"add_user_{pid}", clear_on_submit=True):
-        email = st.text_input("New user's email")
-        password = st.text_input("Temporary password (8+ characters)", type="password")
-        if st.form_submit_button("Create user", type="primary"):
-            try:
-                api_call(client().create_user, pid, email, password)
-                st.success(f"{email} can now log in with that password.")
-            except ApiError as exc:
-                st.error(exc.detail)
+    with st.container(border=True):
+        st.markdown("##### Add a person")
+        st.caption(f"They can sign in to {project['name']} right away and ask questions.")
+        with st.form(f"add_user_{pid}", clear_on_submit=True, border=False):
+            c1, c2 = st.columns(2)
+            email = c1.text_input("Email", placeholder="teammate@company.com")
+            password = c2.text_input("Temporary password (8+ characters)", type="password")
+            if st.form_submit_button("Create user", type="primary"):
+                try:
+                    api_call(client().create_user, pid, email, password)
+                    st.success(f"{email} can now log in with that password.")
+                except ApiError as exc:
+                    st.error(exc.detail)
     try:
         members = api_call(client().list_members, pid)
     except ApiError as exc:
         st.error(exc.detail)
         return
-    st.subheader(f"Users ({len(members)})")
+    st.markdown(f"##### Team ({len(members)})")
     for m in members:
-        st.write(f"{m['email']} — {m['role']}")
+        st.markdown(
+            row(m["email"], left=avatar(m["email"]), right=pill(m["role"], m["role"])),
+            unsafe_allow_html=True,
+        )
 
 
 def show_settings(project: dict) -> None:
@@ -201,12 +252,18 @@ def show_settings(project: dict) -> None:
         st.error(exc.detail)
         return
 
-    use_own = st.radio(
-        "Which AI answers your company's questions?",
-        ["Platform default (Claude, included)", "My own API key (OpenAI, Gemini, Claude...)"],
-        index=1 if current["provider"] != "default" else 0,
-        key=f"mode_{pid}",
-    ).startswith("My own")
+    with st.container(border=True):
+        st.markdown("##### Which AI answers your company's questions?")
+        use_own = st.radio(
+            "AI source",
+            ["Platform default (Claude, included)", "My own API key (OpenAI, Gemini, Claude...)"],
+            index=1 if current["provider"] != "default" else 0,
+            key=f"mode_{pid}",
+            label_visibility="collapsed",
+        ).startswith("My own")
+        st.caption("Currently answering with "
+                   f"**{current['llm_model']}** "
+                   f"({'your own key' if current['has_own_key'] else 'the platform default'}).")
 
     api_key = None
     if not use_own:
@@ -266,21 +323,29 @@ def show_app() -> None:
     me = st.session_state["me"]
     projects = me["projects"]
     with st.sidebar:
-        st.title("📄 TenantDocs")
-        st.caption(f"Signed in as **{me['email']}**")
+        st.markdown(brand(), unsafe_allow_html=True)
+        st.write("")
+        chosen = None
         if not projects:
+            st.markdown(user_chip(me["email"]), unsafe_allow_html=True)
             st.warning("You are not a member of any project yet.")
         else:
-            labels = {p["project_id"]: f"{p['name']} ({p['role']})" for p in projects}
-            chosen = st.selectbox("Project", list(labels), format_func=labels.get)
-        if st.button("Log out"):
+            labels = {p["project_id"]: p["name"] for p in projects}
+            chosen = st.selectbox("Company", list(labels), format_func=labels.get)
+            current_role = next(p["role"] for p in projects if p["project_id"] == chosen)
+            st.markdown(user_chip(me["email"], current_role), unsafe_allow_html=True)
+        if st.button("Log out", use_container_width=True):
             logout()
     if not projects:
         st.info("Ask your company admin to add you, or sign up to create your own company.")
         return
 
     project = next(p for p in projects if p["project_id"] == chosen)
-    st.header(project["name"])
+    st.markdown(
+        f'<div class="page-title"><h2>{esc(project["name"])}</h2>'
+        f"{pill(project['role'], project['role'])}</div>",
+        unsafe_allow_html=True,
+    )
     if project["role"] == "admin":
         chat_tab, docs_tab, users_tab, settings_tab = st.tabs(
             ["💬 Ask", "📁 Documents", "👥 Users", "⚙️ Settings"]
